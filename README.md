@@ -1,5 +1,4 @@
 # 🔐 Secure Messaging System PRO
-### CA Model Making Activity — Network Security (Module 2) — UPGRADED
 
 An advanced end-to-end encrypted messaging system with a **C++ Security Engine** and a **Real-time Monitoring Dashboard**.
 
