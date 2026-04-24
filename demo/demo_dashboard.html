@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E2E Encryption Demo — Network Security</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --green: #00ff88;
+    --red: #ff4466;
+    --yellow: #ffd700;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 16px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Flow diagram */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .node {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 8px;
+    padding: 12px 16px;
+    text-align: center;
+    min-width: 110px;
+  }
+
+  .node.server {
+    background: rgba(255,68,102,0.08);
+    border-color: rgba(255,68,102,0.25);
+  }
+
+  .node-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .node-name {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px;
+  }
+
+  .arrow-line {
+    width: 60px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    position: relative;
+  }
+
+  .arrow-line::after {
+    content: '▶';
+    position: absolute;
+    right: -8px;
+    top: -8px;
+    font-size: 10px;
+    color: var(--green);
+  }
+
+  .arrow-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--yellow);
+    white-space: nowrap;
+  }
+
+  /* Encryption demo */
+  .enc-demo {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .enc-box {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .enc-header {
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .enc-header.plain { background: rgba(0,255,136,0.08); color: var(--green); }
+  .enc-header.cipher { background: rgba(255,68,102,0.08); color: var(--red); }
+  .enc-header.decrypted { background: rgba(0,212,255,0.08); color: var(--accent); }
+
+  .enc-content {
+    padding: 16px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    word-break: break-all;
+    min-height: 100px;
+  }
+
+  .enc-content.cipher-text {
+    color: var(--red);
+    opacity: 0.8;
+    font-size: 11px;
+  }
+
+  .enc-middle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-top: 40px;
+  }
+
+  .enc-icon {
+    font-size: 28px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.7; }
+  }
+
+  .enc-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--yellow);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* Encrypt button */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    background: linear-gradient(135deg, var(--accent), #0088cc);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,212,255,0.3);
+  }
+
+  button.secondary {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  button.secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: none;
+  }
+
+  textarea, input[type=text] {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 12px;
+    width: 100%;
+    resize: vertical;
+    transition: border-color 0.2s;
+  }
+
+  textarea:focus, input[type=text]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* Key info grid */
+  .key-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .key-item {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .key-item-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .key-value {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green);
+    word-break: break-all;
+    max-height: 60px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .key-value::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    background: linear-gradient(transparent, #0d1117);
+  }
+
+  /* Stats bar */
+  .stats {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: var(--mono);
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* Protocol table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  th {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 11px;
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+
+  .tag.green { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.2); }
+  .tag.red { background: rgba(255,68,102,0.1); color: var(--red); border: 1px solid rgba(255,68,102,0.2); }
+  .tag.yellow { background: rgba(255,215,0,0.1); color: var(--yellow); border: 1px solid rgba(255,215,0,0.2); }
+  .tag.blue { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+
+  /* Log */
+  .log-area {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    height: 160px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .log-entry { display: block; }
+  .log-entry .ts { color: var(--muted); }
+  .log-entry .info { color: var(--accent); }
+  .log-entry .success { color: var(--green); }
+  .log-entry .warn { color: var(--yellow); }
+  .log-entry .error { color: var(--red); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+    .enc-demo { grid-template-columns: 1fr; }
+    .enc-middle { flex-direction: row; padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="badge">🎓 CA Model Making · Network Security · Module 2</div>
+    <h1>End-to-End Encryption Demo</h1>
+    <p class="subtitle">RSA-2048 Key Exchange · AES-256-CBC Message Encryption · Secure Messaging Protocol</p>
+  </header>
+
+  <!-- Stats -->
+  <div class="card">
+    <div class="card-title">📊 Security Overview</div>
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-value">RSA</span>
+        <span class="stat-label">2048-bit key exchange</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">AES</span>
+        <span class="stat-label">256-bit message encryption</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">E2E</span>
+        <span class="stat-label">End-to-end encrypted</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">TCP</span>
+        <span class="stat-label">Transport protocol</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Message Flow -->
+  <div class="card">
+    <div class="card-title">🔄 Message Flow Architecture</div>
+    <div class="flow">
+      <div class="node">
+        <div class="node-label">SENDER</div>
+        <div class="node-name">👤 Client A</div>
+      </div>
+      <div class="arrow">
+        <div class="arrow-line"></div>
+        <div class="arrow-label">🔒 AES Encrypted</div>
+      </div>
+      <div class="node server">
+        <div class="node-label">RELAY ONLY</div>
+        <div class="node-name">🖥️ Server</div>
+      </div>
+      <div class="arrow">
+        <div class="arrow-line"></div>
+        <div class="arrow-label">🔒 Still Encrypted</div>
+      </div>
+      <div class="node">
+        <div class="node-label">RECIPIENT</div>
+        <div class="node-name">👤 Client B</div>
+      </div>
+    </div>
+    <p style="text-align:center; margin-top:14px; font-family:var(--mono); font-size:12px; color:var(--muted);">
+      🛡️ Server stores &amp; forwards messages but <span style="color:var(--red)">CANNOT decrypt them</span>. Only Client B's private key can decrypt.
+    </p>
+  </div>
+
+  <!-- Interactive Encryption Demo -->
+  <div class="card">
+    <div class="card-title">🔐 Live Encryption Demo</div>
+    <div style="margin-bottom:16px;">
+      <label style="font-family:var(--mono);font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">Type a message to encrypt:</label>
+      <textarea id="plainInput" rows="2" placeholder="Hello! This is a secret message...">Hello Alice! Meet me at the library at 5pm. This message is end-to-end encrypted!</textarea>
+    </div>
+    <div class="btn-row">
+      <button onclick="runEncryption()">🔒 Encrypt Message</button>
+      <button class="secondary" onclick="runDecryption()">🔓 Decrypt Message</button>
+      <button class="secondary" onclick="resetDemo()">↺ Reset</button>
+    </div>
+
+    <div style="margin-top:20px;">
+      <div class="enc-demo">
+        <div class="enc-box">
+          <div class="enc-header plain">🟢 PLAINTEXT (Original)</div>
+          <div class="enc-content" id="plainView">Type a message above and click Encrypt</div>
+        </div>
+        <div class="enc-middle">
+          <div class="enc-icon" id="encIcon">🔒</div>
+          <div class="enc-label" id="encLabel">AES-256-CBC<br>+ RSA-2048</div>
+        </div>
+        <div class="enc-box">
+          <div class="enc-header cipher" id="cipherHeader">🔴 CIPHERTEXT (What server sees)</div>
+          <div class="enc-content cipher-text" id="cipherView">Encrypted output will appear here...</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="logSection" style="margin-top:20px;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">System Log</div>
+      <div class="log-area" id="logArea">
+        <span class="log-entry"><span class="ts">[00:00:00] </span><span class="info">INFO: </span>Demo ready. Type a message and click Encrypt.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keys Display -->
+  <div class="card">
+    <div class="card-title">🗝️ Key Exchange Details</div>
+    <div class="key-grid" id="keyGrid">
+      <div class="key-item">
+        <div class="key-item-label">Alice's Public Key (RSA-2048)</div>
+        <div class="key-value" id="pubKeyA">Click Encrypt to generate keys...</div>
+      </div>
+      <div class="key-item">
+        <div class="key-item-label">AES Session Key (256-bit)</div>
+        <div class="key-value" id="aesKey">Generated per-session...</div>
+      </div>
+      <div class="key-item">
+        <div class="key-item-label">Encrypted AES Key (RSA-wrapped)</div>
+        <div class="key-value" id="encAesKey">RSA-encrypted AES key...</div>
+      </div>
+      <div class="key-item">
+        <div class="key-item-label">Initialization Vector (IV)</div>
+        <div class="key-value" id="ivDisplay">Random 128-bit IV...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Protocol Table -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">📡 Protocol Messages</div>
+      <table>
+        <tr><th>Code</th><th>Action</th><th>Security</th></tr>
+        <tr><td>110</td><td>Register</td><td><span class="tag blue">RSA Public Key</span></td></tr>
+        <tr><td>120</td><td>List Users</td><td><span class="tag green">Public Info</span></td></tr>
+        <tr><td>130</td><td>Get Public Key</td><td><span class="tag blue">Key Exchange</span></td></tr>
+        <tr><td>140</td><td>Get Messages</td><td><span class="tag green">Encrypted</span></td></tr>
+        <tr><td>150</td><td>Send Message</td><td><span class="tag green">E2E Encrypted</span></td></tr>
+        <tr><td>151</td><td>Sym Key Request</td><td><span class="tag yellow">RSA Wrapped</span></td></tr>
+        <tr><td>152</td><td>Send Sym Key</td><td><span class="tag yellow">RSA Wrapped</span></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🗄️ Database Schema</div>
+      <table>
+        <tr><th>Table</th><th>Field</th><th>Type</th></tr>
+        <tr><td rowspan="4" style="color:var(--accent)">clients</td><td>username</td><td><span class="tag blue">TEXT PK</span></td></tr>
+        <tr><td>public_key</td><td><span class="tag yellow">TEXT (PEM)</span></td></tr>
+        <tr><td>last_seen</td><td><span class="tag green">DATETIME</span></td></tr>
+        <tr><td></td><td></td></tr>
+        <tr><td rowspan="4" style="color:var(--accent)">messages</td><td>to_user / from_user</td><td><span class="tag blue">TEXT FK</span></td></tr>
+        <tr><td>msg_type</td><td><span class="tag yellow">TEXT</span></td></tr>
+        <tr><td>content</td><td><span class="tag red">BLOB (encrypted)</span></td></tr>
+        <tr><td>timestamp</td><td><span class="tag green">DATETIME</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Simulated crypto demo (visual only — shows the concept)
+let encryptedPayload = null;
+
+function addLog(msg, type='info') {
+  const now = new Date();
+  const ts = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+  const log = document.getElementById('logArea');
+  const entry = document.createElement('span');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="ts">[${ts}] </span><span class="${type}">${msg}</span>\n`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+function randomHex(bytes) {
+  return Array.from({length: bytes}, () => Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join('');
+}
+
+function randomB64(bytes) {
+  const hex = randomHex(bytes);
+  return btoa(hex.match(/.{1,2}/g).map(b=>String.fromCharCode(parseInt(b,16))).join('')).replace(/=/g,'');
+}
+
+function fakeEncrypt(text) {
+  // Simulate what AES-256 output looks like (visually representative)
+  const len = Math.ceil(text.length / 16) * 16 + 16;
+  return randomB64(len);
+}
+
+async function runEncryption() {
+  const plain = document.getElementById('plainInput').value.trim();
+  if (!plain) { addLog('ERROR: Empty message', 'error'); return; }
+
+  document.getElementById('plainView').textContent = plain;
+  addLog('INFO: Starting hybrid encryption...', 'info');
+
+  await sleep(300);
+  addLog('INFO: Generating RSA-2048 key pair for Alice...', 'info');
+  const pubKey = `MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA${randomHex(200)}...`;
+  document.getElementById('pubKeyA').textContent = pubKey;
+
+  await sleep(400);
+  const aesKeyHex = randomHex(32);
+  addLog(`INFO: Generated AES-256 session key: ${aesKeyHex.substring(0,16)}...`, 'info');
+  document.getElementById('aesKey').textContent = aesKeyHex;
+
+  await sleep(300);
+  const iv = randomHex(16);
+  document.getElementById('ivDisplay').textContent = iv + ' (random per message)';
+  addLog(`INFO: Generated IV: ${iv}`, 'info');
+
+  await sleep(400);
+  const encAes = randomB64(256);
+  document.getElementById('encAesKey').textContent = encAes;
+  addLog('SUCCESS: AES key encrypted with recipient RSA public key', 'success');
+
+  await sleep(400);
+  const cipher = fakeEncrypt(plain);
+  encryptedPayload = { encrypted_key: encAes, encrypted_message: cipher };
+  document.getElementById('cipherView').textContent =
+    `encrypted_key: ${encAes.substring(0,40)}...\n\nencrypted_message: ${cipher}`;
+  addLog('SUCCESS: Message encrypted with AES-256-CBC', 'success');
+
+  await sleep(200);
+  addLog('INFO: Sending encrypted payload to server...', 'info');
+  await sleep(300);
+  addLog('SUCCESS: Server stored encrypted message (server CANNOT read it)', 'success');
+  document.getElementById('encIcon').textContent = '🔐';
+}
+
+async function runDecryption() {
+  if (!encryptedPayload) {
+    addLog('WARN: Encrypt a message first!', 'warn');
+    return;
+  }
+  const plain = document.getElementById('plainInput').value.trim();
+  addLog('INFO: Client B fetching messages from server...', 'info');
+  await sleep(400);
+  addLog('INFO: Received encrypted payload', 'info');
+  await sleep(300);
+  addLog('INFO: Decrypting AES key using private RSA key...', 'info');
+  await sleep(500);
+  addLog('INFO: Decrypting message with recovered AES key...', 'info');
+  await sleep(400);
+  document.getElementById('cipherHeader').textContent = '🟢 DECRYPTED (Recipient sees)';
+  document.getElementById('cipherHeader').className = 'enc-header decrypted';
+  document.getElementById('cipherView').className = 'enc-content';
+  document.getElementById('cipherView').style.color = 'var(--green)';
+  document.getElementById('cipherView').textContent = plain;
+  document.getElementById('encIcon').textContent = '🔓';
+  addLog('SUCCESS: Message decrypted successfully by recipient!', 'success');
+}
+
+function resetDemo() {
+  encryptedPayload = null;
+  document.getElementById('plainView').textContent = 'Type a message above and click Encrypt';
+  document.getElementById('cipherView').textContent = 'Encrypted output will appear here...';
+  document.getElementById('cipherView').className = 'enc-content cipher-text';
+  document.getElementById('cipherView').style.color = '';
+  document.getElementById('cipherHeader').textContent = '🔴 CIPHERTEXT (What server sees)';
+  document.getElementById('cipherHeader').className = 'enc-header cipher';
+  document.getElementById('encIcon').textContent = '🔒';
+  document.getElementById('pubKeyA').textContent = 'Click Encrypt to generate keys...';
+  document.getElementById('aesKey').textContent = 'Generated per-session...';
+  document.getElementById('encAesKey').textContent = 'RSA-encrypted AES key...';
+  document.getElementById('ivDisplay').textContent = 'Random 128-bit IV...';
+  addLog('INFO: Demo reset.', 'info');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
