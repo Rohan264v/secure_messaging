@@ -21,7 +21,6 @@ secure_messaging/
 └── README.md
 ```
 
----
 
 ## ⚙️ Setup
 
